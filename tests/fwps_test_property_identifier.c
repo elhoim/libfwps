@@ -1,7 +1,7 @@
 /*
  * Library property_identifier and format_class_identifier test program
  *
- * Copyright (C) 2013-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2013-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *

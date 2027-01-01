@@ -1,7 +1,7 @@
 /*
  * Python object definition of the sequence and iterator object of sets
  *
- * Copyright (C) 2013-2026, Joachim Metz <joachim.metz@gmail.com>
+ * Copyright (C) 2013-2027, Joachim Metz <joachim.metz@gmail.com>
  *
  * Refer to AUTHORS for acknowledgements.
  *
@@ -22,7 +22,7 @@
 #include <common.h>
 #include <types.h>
 
-#if defined( HAVE_STDLIB_H ) || defined( HAVE_WINAPI )
+#if defined( HAVE_STDLIB_H ) || defined( WINAPI )
 #include <stdlib.h>
 #endif
 
