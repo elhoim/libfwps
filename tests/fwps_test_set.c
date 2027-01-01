@@ -95,6 +95,31 @@ uint8_t fwps_test_set_invalid_record_data[ 37 ] = {
 	/* Record with unsupported value type 0x00ff */
 	0x0d, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00 };
 
+/* Set with 17 numeric records of value type null, which is more than the
+ * initial number of entries of the records array
+ */
+uint8_t fwps_test_set_17_records_data[ 249 ] = {
+	0xf9, 0x00, 0x00, 0x00, 0x31, 0x53, 0x50, 0x53, 0xe2, 0x8a, 0x58, 0x46, 0xbc, 0x4c, 0x38, 0x43,
+	0xbb, 0xfc, 0x13, 0x93, 0x26, 0x98, 0x6d, 0xce,
+	0x0d, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x07, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x09, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0b, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0c, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0d, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0e, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x0f, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x0d, 0x00, 0x00, 0x00, 0x11, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
+	0x00, 0x00, 0x00, 0x00 };
+
 /* Tests the libfwps_set_initialize function
  * Returns 1 if successful or 0 if not
  */
@@ -384,9 +409,19 @@ int fwps_test_set_copy_from_byte_stream(
      void )
 {
 	libcerror_error_t *error = NULL;
+	libfwps_record_t *record = NULL;
 	libfwps_set_t *set       = NULL;
+	uint32_t entry_type      = 0;
 	int number_of_records    = 0;
 	int result               = 0;
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+	int number_of_malloc_fail_tests  = 2;
+	int number_of_memcpy_fail_tests  = 2;
+	int number_of_memset_fail_tests  = 1;
+	int number_of_realloc_fail_tests = 1;
+	int test_number                  = 0;
+#endif
 
 	/* Initialize test
 	 */
@@ -581,6 +616,96 @@ int fwps_test_set_copy_from_byte_stream(
 	 "number_of_records",
 	 number_of_records,
 	 0 );
+
+	result = libfwps_set_free(
+	          &set,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Test set with more records than the initial number of array entries
+	 */
+	result = libfwps_set_initialize(
+	          &set,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfwps_set_copy_from_byte_stream(
+	          set,
+	          fwps_test_set_17_records_data,
+	          249,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FWPS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	result = libfwps_set_get_number_of_records(
+	          set,
+	          &number_of_records,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "number_of_records",
+	 number_of_records,
+	 17 );
+
+	result = libfwps_set_get_record_by_index(
+	          set,
+	          16,
+	          &record,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "record",
+	 record );
+
+	result = libfwps_record_get_entry_type(
+	          record,
+	          &entry_type,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FWPS_TEST_ASSERT_EQUAL_UINT32(
+	 "entry_type",
+	 entry_type,
+	 17 );
+
+	result = libfwps_record_free(
+	          &record,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
 
 	result = libfwps_set_free(
 	          &set,
@@ -859,6 +984,246 @@ int fwps_test_set_copy_from_byte_stream(
 	 "error",
 	 error );
 
+#if defined( HAVE_FWPS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_set_initialize(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_set_copy_from_byte_stream with malloc of the record or value data failing
+		 */
+		fwps_test_malloc_attempts_before_fail = test_number;
+
+		result = libfwps_set_copy_from_byte_stream(
+		          set,
+		          fwps_test_set_data1,
+		          141,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_malloc_attempts_before_fail != -1 )
+		{
+			fwps_test_malloc_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_set_free(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+	for( test_number = 0;
+	     test_number < number_of_memcpy_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_set_initialize(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_set_copy_from_byte_stream with memcpy of the identifier or value data failing
+		 */
+		fwps_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfwps_set_copy_from_byte_stream(
+		          set,
+		          fwps_test_set_data1,
+		          141,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_memcpy_attempts_before_fail != -1 )
+		{
+			fwps_test_memcpy_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_set_free(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+	for( test_number = 0;
+	     test_number < number_of_memset_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_set_initialize(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_set_copy_from_byte_stream with memset of the record failing
+		 */
+		fwps_test_memset_attempts_before_fail = test_number;
+
+		result = libfwps_set_copy_from_byte_stream(
+		          set,
+		          fwps_test_set_data1,
+		          141,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_memset_attempts_before_fail != -1 )
+		{
+			fwps_test_memset_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_set_free(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+	for( test_number = 0;
+	     test_number < number_of_realloc_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_set_initialize(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_set_copy_from_byte_stream with realloc of the records array failing
+		 */
+		fwps_test_realloc_attempts_before_fail = test_number;
+
+		result = libfwps_set_copy_from_byte_stream(
+		          set,
+		          fwps_test_set_17_records_data,
+		          249,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_realloc_attempts_before_fail != -1 )
+		{
+			fwps_test_realloc_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_set_free(
+		          &set,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+#endif /* defined( HAVE_FWPS_TEST_MEMORY ) */
+
 	return( 1 );
 
 on_error:
@@ -992,6 +1357,46 @@ int fwps_test_set_get_identifier(
 
 	libcerror_error_free(
 	 &error );
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+
+	/* Test libfwps_set_get_identifier with memcpy failing
+	 */
+	guid_data[ 0 ] = 0xff;
+
+	fwps_test_memcpy_attempts_before_fail = 0;
+
+	result = libfwps_set_get_identifier(
+	          set,
+	          guid_data,
+	          16,
+	          &error );
+
+	if( fwps_test_memcpy_attempts_before_fail != -1 )
+	{
+		fwps_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 -1 );
+
+		FWPS_TEST_ASSERT_IS_NOT_NULL(
+		 "error",
+		 error );
+
+		FWPS_TEST_ASSERT_EQUAL_UINT8(
+		 "guid_data[ 0 ]",
+		 guid_data[ 0 ],
+		 0xff );
+
+		libcerror_error_free(
+		 &error );
+	}
+#endif /* defined( HAVE_FWPS_TEST_MEMORY ) */
 
 	return( 1 );
 

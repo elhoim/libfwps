@@ -307,6 +307,19 @@ static int fwps_test_record_create_variable(
 	         ascii_codepage ) );
 }
 
+/* Named record with entry name "AB", stream value name "S1" and 3 bytes of data
+ */
+uint8_t fwps_test_record_named_stream_data[ 38 ] = {
+	0x26, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x00, 0x41, 0x00, 0x42, 0x00, 0x00, 0x00, 0x42,
+	0x00, 0x00, 0x00, 0x06, 0x00, 0x00, 0x00, 0x53, 0x00, 0x31, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03,
+	0x00, 0x00, 0x00, 0xde, 0xad, 0xbe };
+
+/* Stream record that ends after the value name
+ */
+uint8_t fwps_test_record_truncated_stream_data[ 23 ] = {
+	0x17, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x42, 0x00, 0x00, 0x00, 0x06, 0x00, 0x00,
+	0x00, 0x53, 0x00, 0x31, 0x00, 0x00, 0x00 };
+
 /* Tests the libfwps_record_initialize function
  * Returns 1 if successful or 0 if not
  */
@@ -707,6 +720,12 @@ int fwps_test_record_copy_from_byte_stream(
 	libcerror_error_t *error = NULL;
 	libfwps_record_t *record = NULL;
 	int result               = 0;
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+	int number_of_malloc_fail_tests = 3;
+	int number_of_memcpy_fail_tests = 3;
+	int test_number                 = 0;
+#endif
 
 	/* Test regular cases: data1 & data2
 	 */
@@ -1554,6 +1573,51 @@ int fwps_test_record_copy_from_byte_stream(
 	libcerror_error_free(
 	 &error );
 
+	/* Named record with an entry name size that exceeds the maximum allocation size
+	 * The byte stream size passes the bounds checks, the data after the sizes is not read
+	 */
+	memory_set(
+	 bad_buf,
+	 0,
+	 sizeof( bad_buf ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 0 ] ),
+	 64 );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 4 ] ),
+	 MEMORY_MAXIMUM_ALLOCATION_SIZE + 1 );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          bad_buf,
+	          (size_t) MEMORY_MAXIMUM_ALLOCATION_SIZE + 64,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
 	result = libfwps_internal_record_free(
 	          (libfwps_internal_record_t **) &record,
 	          &error );
@@ -1562,6 +1626,450 @@ int fwps_test_record_copy_from_byte_stream(
 	 "result",
 	 result,
 	 1 );
+
+	/* Stream record that is truncated after the value name was read
+	 */
+	result = libfwps_record_initialize(
+	          &record,
+	          LIBFWPS_RECORD_TYPE_NUMERIC,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          fwps_test_record_truncated_stream_data,
+	          23,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_ARGUMENTS,
+	          LIBCERROR_ARGUMENT_ERROR_VALUE_TOO_SMALL );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	FWPS_TEST_ASSERT_IS_NULL(
+	 "value_name",
+	 ( (libfwps_internal_record_t *) record )->value_name );
+
+	/* Stream with a value name size that exceeds the maximum allocation size
+	 */
+	memory_set(
+	 bad_buf,
+	 0,
+	 sizeof( bad_buf ) );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 0 ] ),
+	 64 );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 9 ] ),
+	 LIBFWPS_VALUE_TYPE_STREAM );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 13 ] ),
+	 MEMORY_MAXIMUM_ALLOCATION_SIZE + 1 );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          bad_buf,
+	          (size_t) MEMORY_MAXIMUM_ALLOCATION_SIZE + 64,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Binary data with a value data size that exceeds the maximum allocation size
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 9 ] ),
+	 LIBFWPS_VALUE_TYPE_BINARY_DATA );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          bad_buf,
+	          (size_t) MEMORY_MAXIMUM_ALLOCATION_SIZE + 64,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_EXCEEDS_MAXIMUM );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* Boolean vector with a number of values that exceeds a 32-bit SSIZE_MAX
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 9 ] ),
+	 0x0000100bUL );
+
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 13 ] ),
+	 0x80000000UL );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          bad_buf,
+	          64,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	/* UTF-16 string with a number of characters that exceeds a 32-bit size_t
+	 * when multiplied by the character size
+	 */
+	byte_stream_copy_from_uint32_little_endian(
+	 &( bad_buf[ 9 ] ),
+	 LIBFWPS_VALUE_TYPE_STRING_UNICODE );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          bad_buf,
+	          64,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 -1 );
+
+	FWPS_TEST_ASSERT_IS_NOT_NULL(
+	 "error",
+	 error );
+
+	result = libcerror_error_matches(
+	          error,
+	          LIBCERROR_ERROR_DOMAIN_RUNTIME,
+	          LIBCERROR_RUNTIME_ERROR_VALUE_OUT_OF_BOUNDS );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	libcerror_error_free(
+	 &error );
+
+	result = libfwps_internal_record_free(
+	          (libfwps_internal_record_t **) &record,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	/* Named record with a stream value
+	 */
+	result = libfwps_record_initialize(
+	          &record,
+	          LIBFWPS_RECORD_TYPE_NAMED,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	result = libfwps_record_copy_from_byte_stream(
+	          record,
+	          fwps_test_record_named_stream_data,
+	          38,
+	          LIBFWPS_CODEPAGE_WINDOWS_1252,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+	FWPS_TEST_ASSERT_IS_NULL(
+	 "error",
+	 error );
+
+	FWPS_TEST_ASSERT_EQUAL_UINT32(
+	 "entry_name_size",
+	 ( (libfwps_internal_record_t *) record )->entry_name_size,
+	 6 );
+
+	result = memory_compare(
+	          ( (libfwps_internal_record_t *) record )->entry_name,
+	          &( fwps_test_record_named_stream_data[ 9 ] ),
+	          6 );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FWPS_TEST_ASSERT_EQUAL_UINT32(
+	 "value_name_size",
+	 ( (libfwps_internal_record_t *) record )->value_name_size,
+	 6 );
+
+	result = memory_compare(
+	          ( (libfwps_internal_record_t *) record )->value_name,
+	          &( fwps_test_record_named_stream_data[ 23 ] ),
+	          6 );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	FWPS_TEST_ASSERT_EQUAL_SIZE(
+	 "value_data_size",
+	 ( (libfwps_internal_record_t *) record )->value_data_size,
+	 (size_t) 3 );
+
+	result = memory_compare(
+	          ( (libfwps_internal_record_t *) record )->value_data,
+	          &( fwps_test_record_named_stream_data[ 35 ] ),
+	          3 );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 0 );
+
+	result = libfwps_internal_record_free(
+	          (libfwps_internal_record_t **) &record,
+	          &error );
+
+	FWPS_TEST_ASSERT_EQUAL_INT(
+	 "result",
+	 result,
+	 1 );
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+
+	for( test_number = 0;
+	     test_number < number_of_malloc_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_record_initialize(
+		          &record,
+		          LIBFWPS_RECORD_TYPE_NAMED,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_record_copy_from_byte_stream with malloc of the
+		 * entry name, value name or value data failing
+		 */
+		fwps_test_malloc_attempts_before_fail = test_number;
+
+		result = libfwps_record_copy_from_byte_stream(
+		          record,
+		          fwps_test_record_named_stream_data,
+		          38,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_malloc_attempts_before_fail != -1 )
+		{
+			fwps_test_malloc_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "entry_name",
+			 ( (libfwps_internal_record_t *) record )->entry_name );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "value_name",
+			 ( (libfwps_internal_record_t *) record )->value_name );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "value_data",
+			 ( (libfwps_internal_record_t *) record )->value_data );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_internal_record_free(
+		          (libfwps_internal_record_t **) &record,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+	for( test_number = 0;
+	     test_number < number_of_memcpy_fail_tests;
+	     test_number++ )
+	{
+		result = libfwps_record_initialize(
+		          &record,
+		          LIBFWPS_RECORD_TYPE_NAMED,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+
+		/* Test libfwps_record_copy_from_byte_stream with memcpy of the
+		 * entry name, value name or value data failing
+		 */
+		fwps_test_memcpy_attempts_before_fail = test_number;
+
+		result = libfwps_record_copy_from_byte_stream(
+		          record,
+		          fwps_test_record_named_stream_data,
+		          38,
+		          LIBFWPS_CODEPAGE_WINDOWS_1252,
+		          &error );
+
+		if( fwps_test_memcpy_attempts_before_fail != -1 )
+		{
+			fwps_test_memcpy_attempts_before_fail = -1;
+
+			if( error != NULL )
+			{
+				libcerror_error_free(
+				 &error );
+			}
+		}
+		else
+		{
+
+			FWPS_TEST_ASSERT_EQUAL_INT(
+			 "result",
+			 result,
+			 -1 );
+
+			FWPS_TEST_ASSERT_IS_NOT_NULL(
+			 "error",
+			 error );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "entry_name",
+			 ( (libfwps_internal_record_t *) record )->entry_name );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "value_name",
+			 ( (libfwps_internal_record_t *) record )->value_name );
+
+			FWPS_TEST_ASSERT_IS_NULL(
+			 "value_data",
+			 ( (libfwps_internal_record_t *) record )->value_data );
+
+			libcerror_error_free(
+			 &error );
+		}
+		result = libfwps_internal_record_free(
+		          (libfwps_internal_record_t **) &record,
+		          &error );
+
+		FWPS_TEST_ASSERT_EQUAL_INT(
+		 "result",
+		 result,
+		 1 );
+	}
+
+#endif /* defined( HAVE_FWPS_TEST_MEMORY ) */
 
 	return( 1 );
 
@@ -1922,6 +2430,29 @@ int fwps_test_record_data(
 	result = libfwps_record_get_data( record, data, (size_t) SSIZE_MAX + 1, &error );
 	FWPS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
 	libcerror_error_free( &error );
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+
+	/* Get data with memcpy failing
+	 */
+	data[ 0 ] = 0xff;
+
+	fwps_test_memcpy_attempts_before_fail = 0;
+
+	result = libfwps_record_get_data( record, data, sizeof( data ), &error );
+
+	if( fwps_test_memcpy_attempts_before_fail != -1 )
+	{
+		fwps_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		FWPS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
+		FWPS_TEST_ASSERT_IS_NOT_NULL( "error", error );
+		FWPS_TEST_ASSERT_EQUAL_UINT8( "data[ 0 ]", data[ 0 ], 0xff );
+		libcerror_error_free( &error );
+	}
+#endif /* defined( HAVE_FWPS_TEST_MEMORY ) */
 
 	return( 1 );
 
@@ -2333,6 +2864,29 @@ int fwps_test_record_scalar_getters(
 	result = libfwps_record_get_data_as_guid( record, guid_out, (size_t) SSIZE_MAX + 1, &error );
 	FWPS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
 	libcerror_error_free( &error );
+
+#if defined( HAVE_FWPS_TEST_MEMORY )
+
+	/* Get data as GUID with memcpy failing
+	 */
+	guid_out[ 0 ] = (uint8_t) ~( guid_bytes[ 0 ] );
+
+	fwps_test_memcpy_attempts_before_fail = 0;
+
+	result = libfwps_record_get_data_as_guid( record, guid_out, 16, &error );
+
+	if( fwps_test_memcpy_attempts_before_fail != -1 )
+	{
+		fwps_test_memcpy_attempts_before_fail = -1;
+	}
+	else
+	{
+		FWPS_TEST_ASSERT_EQUAL_INT( "result", result, -1 );
+		FWPS_TEST_ASSERT_IS_NOT_NULL( "error", error );
+		FWPS_TEST_ASSERT_EQUAL_UINT8( "guid_out[ 0 ]", guid_out[ 0 ], (uint8_t) ~( guid_bytes[ 0 ] ) );
+		libcerror_error_free( &error );
+	}
+#endif /* defined( HAVE_FWPS_TEST_MEMORY ) */
 
 	int_record->value_data_size = 8;
 	result = libfwps_record_get_data_as_guid( record, guid_out, 16, &error );
